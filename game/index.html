@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidechart — Chart the Flooded Reef</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: #04222b;
+    font-family: Georgia, "Times New Roman", serif;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 0%, #0d4a57 0%, #04222b 70%);
+  }
+  #game {
+    width: min(1280px, 100vw);
+    height: auto;
+    aspect-ratio: 1280 / 720;
+    display: block;
+    border-radius: 10px;
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  p.hint {
+    color: #9fd3d8;
+    font-size: 14px;
+    margin: 10px 16px 14px;
+    text-align: center;
+  }
+  p.hint strong { color: #ffe29a; }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="720" aria-label="Tidechart maze game: sail with WASD or arrow keys, click water to plot a course, ring 3 tide bells per depth to open the EXIT gate"></canvas>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
