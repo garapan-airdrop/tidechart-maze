@@ -1,45 +1,59 @@
-// Tiny static server for playing Tidechart locally: node serve.ts [--port N]
-
+// Tiny static server for local play: `node serve.ts` serves game/ at
+// http://localhost:8080 (override with --port N). Standard library only,
+// refuses paths outside game/, sends the MIME types the game needs.
+import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { dirname, extname, join, normalize } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const gameRoot = join(here, 'game');
-const portFlag = process.argv.indexOf('--port');
-const port = portFlag >= 0 ? Number(process.argv[portFlag + 1]) || 8080 : 8080;
+const root = resolve(fileURLToPath(new URL('./game', import.meta.url)));
+const args = process.argv.slice(2);
+const portIndex = args.indexOf('--port');
+const requested = portIndex === -1 ? 8080 : Number(args[portIndex + 1]);
+const port = Number.isInteger(requested) && requested > 0 && requested < 65536 ? requested : 8080;
 
-const MIME_TYPES: Record<string, string> = {
+const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json',
+  '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
 };
 
-const server = createServer(async (request, response) => {
+createServer((request, response) => {
+  const url = new URL(request.url ?? '/', 'http://localhost');
+  let pathname: string;
   try {
-    const url = new URL(request.url || '/', 'http://localhost');
-    const pathname = url.pathname === '/' ? '/index.html' : url.pathname;
-    const filePath = normalize(join(gameRoot, pathname));
-    if (!filePath.startsWith(gameRoot)) {
-      response.writeHead(403).end('forbidden');
-      return;
-    }
-    const body = await readFile(filePath);
-    response.writeHead(200, {
-      'content-type': MIME_TYPES[extname(filePath)] || 'application/octet-stream',
-      'cache-control': 'no-store',
-    });
-    response.end(body);
+    pathname = decodeURIComponent(url.pathname);
   } catch {
-    response.writeHead(404, { 'content-type': 'text/plain' }).end('not found');
+    response.writeHead(400).end('bad request');
+    return;
   }
-});
-
-server.listen(port, '127.0.0.1', () => {
-  console.log(`tidechart serving game/ on port ${port}`);
+  if (pathname.endsWith('/')) pathname += 'index.html';
+  const file = resolve(join(root, normalize(pathname)));
+  if (file !== root && !file.startsWith(root + sep)) {
+    response.writeHead(403).end('forbidden');
+    return;
+  }
+  let size: number;
+  try {
+    const stats = statSync(file);
+    if (!stats.isFile()) throw new Error('not a file');
+    size = stats.size;
+  } catch {
+    response.writeHead(404).end('not found');
+    return;
+  }
+  response.writeHead(200, {
+    'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
+    'content-length': size,
+    'cache-control': 'no-store',
+  });
+  createReadStream(file).pipe(response);
+}).listen(port, '127.0.0.1', () => {
+  console.log(`tidechart game/ is on http://localhost:${port}`);
 });
